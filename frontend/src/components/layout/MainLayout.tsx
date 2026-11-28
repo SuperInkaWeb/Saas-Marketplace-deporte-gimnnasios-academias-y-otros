@@ -107,6 +107,9 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   useEffect(() => {
     if (user) {
+      // El setState de fetchNotifications ocurre después del await (respuesta de la API),
+      // no de forma síncrona dentro del efecto; la regla no lo distingue.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchNotifications(true);
       fetchActivePlan();
       const interval = setInterval(() => fetchNotifications(false), 30000); // Poll cada 30s para mayor dinamismo

@@ -127,18 +127,19 @@ const StatCard: React.FC<{ icon: React.ElementType; label: string; value: string
 );
 
 const UserProfileModal: React.FC<UserProfileModalProps> = ({ userId, onClose }) => {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(false);
+  // Se guarda la respuesta junto con el id pedido: si no coincide con el
+  // userId actual, todavía está cargando (y se ignora una respuesta vieja).
+  const [result, setResult] = useState<{ userId: string; profile: UserProfile | null } | null>(null);
 
   useEffect(() => {
     if (!userId) return;
-    setLoading(true);
-    setProfile(null);
     api.get<UserProfile>(`/users/${userId}/profile`)
-      .then(({ data }) => setProfile(data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then(({ data }) => setResult({ userId, profile: data }))
+      .catch(() => setResult({ userId, profile: null }));
   }, [userId]);
+
+  const loading = !!userId && result?.userId !== userId;
+  const profile = result?.userId === userId ? result.profile : null;
 
   const cfg = profile ? (ROLE_CFG[profile.role] || ROLE_CFG.USER) : null;
 
