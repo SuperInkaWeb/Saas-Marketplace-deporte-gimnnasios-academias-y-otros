@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useEffectEvent } from 'react';
 import { useAuth0 } from '@auth0/auth0-react';
 import api from '../api/api-client';
 import type { ApiError } from '../types/api';
@@ -42,7 +42,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
    * - Si lo tiene: deja ese rol como activo.
    * Devuelve el perfil a usar, o null si se está cerrando sesión.
    */
-  const enforcePortalRole = async (profile: User): Promise<User | null> => {
+  // useEffectEvent: solo se llama desde el efecto de sincronización; así no es
+  // dependencia del efecto y este se ejecuta en los mismos momentos que antes.
+  const enforcePortalRole = useEffectEvent(async (profile: User): Promise<User | null> => {
     const portalRole = sessionStorage.getItem(PORTAL_ROLE_KEY);
     sessionStorage.removeItem(PORTAL_ROLE_KEY);
     if (!portalRole) return profile;
@@ -70,7 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
     return profile;
-  };
+  });
 
   useEffect(() => {
     const syncUser = async () => {
