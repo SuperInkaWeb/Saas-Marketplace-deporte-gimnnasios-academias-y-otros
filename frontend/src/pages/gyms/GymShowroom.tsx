@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useEffectEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../api/api-client';
 import { useAuth } from '../../context/auth-context';
@@ -204,8 +204,11 @@ const GymShowroom: React.FC = () => {
     }
   };
 
+  // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
+  // como dependencia, así se ejecuta en los mismos momentos que antes.
+  const loadData = useEffectEvent(() => { fetchData(); });
   useEffect(() => {
-    fetchData();
+    loadData();
   }, [id]);
 
   const handleBook = async (c: ClassItem) => {

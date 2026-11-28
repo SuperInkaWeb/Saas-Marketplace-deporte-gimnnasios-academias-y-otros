@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useEffectEvent } from 'react';
 import { 
   ShieldCheck, 
   Plus, 
@@ -66,10 +66,13 @@ const AdminHealthView: React.FC = () => {
     fetchMETs();
   }, []);
 
+  // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
+  // como dependencia, así se ejecuta en los mismos momentos que antes.
+  const loadAthletesIfEmpty = useEffectEvent(() => {
+    if (athletes.length === 0) fetchAthletes();
+  });
   useEffect(() => {
-    if (activeTab === 'athletes' && athletes.length === 0) {
-      fetchAthletes();
-    }
+    if (activeTab === 'athletes') loadAthletesIfEmpty();
   }, [activeTab]);
 
   const fetchMETs = async () => {

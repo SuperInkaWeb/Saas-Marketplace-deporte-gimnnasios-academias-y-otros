@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useEffectEvent } from 'react';
 import {
   Users, Search, MessageSquare, Send, Flame,
   Footprints, Scale, ChevronRight, Activity,
@@ -41,7 +41,10 @@ const CoachHealthView: React.FC = () => {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [filterType, setFilterType] = useState<string>('ALL');
 
-  useEffect(() => { fetchAthletes(); }, []);
+  // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
+  // como dependencia, así se ejecuta en los mismos momentos que antes.
+  const loadAthletes = useEffectEvent(() => { fetchAthletes(); });
+  useEffect(() => { loadAthletes(); }, []);
 
   const fetchAthletes = async () => {
     try {

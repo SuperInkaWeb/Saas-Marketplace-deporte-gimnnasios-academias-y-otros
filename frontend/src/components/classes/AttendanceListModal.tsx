@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useEffectEvent } from 'react';
 import api from '../../api/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -75,6 +75,10 @@ const AttendanceListModal: React.FC<AttendanceListModalProps> = ({
   }, [isOpen, classItem]);
 
   // QR code scanner hook
+  // useEffectEvent: el escáner llama a la versión actual de onSuccess sin que el
+  // efecto se reinicie (y vuelva a montar la cámara) cada vez que cambie esa prop.
+  const notifySuccess = useEffectEvent(() => onSuccess());
+
   useEffect(() => {
     if (isScanning && isOpen) {
       // Small timeout to ensure the DOM element is rendered
@@ -111,7 +115,7 @@ const AttendanceListModal: React.FC<AttendanceListModalProps> = ({
                   prev.map(r => r.id === res.id ? { ...r, status: 'ATTENDED' } : r)
                 );
                 toast.success(`¡Asistencia marcada para ${res.user?.name}!`);
-                onSuccess();
+                notifySuccess();
               } catch (err) {
                 toast.error((err as ApiError).response?.data?.message || 'Error al registrar asistencia');
               } finally {
