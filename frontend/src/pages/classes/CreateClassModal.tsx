@@ -65,7 +65,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ onClose, onCreated,
       }
     };
     fetchMyGyms();
-  }, [user]);
+  }, [user, initialData?.gymId]);
 
   useEffect(() => {
     if (!formData.gymId) return;

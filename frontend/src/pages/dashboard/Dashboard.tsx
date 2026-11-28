@@ -446,7 +446,7 @@ const Dashboard: React.FC = () => {
         fetchGymTrainers(data);
       }).catch(console.error);
     }
-  }, [user]);
+  }, [user, isOwner]);
 
   // AUD-20: si el modal de perfil crea una solicitud de rol, refrescar su estado en el panel
   useEffect(() => {
