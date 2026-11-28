@@ -14,18 +14,19 @@ import LeagueHero from '../../components/league/LeagueHero';
 import LeagueFlyers from '../../components/league/LeagueFlyers';
 import { LEAGUE_CAMPAIGN, isLeagueActive } from '../../components/league/leagueCampaign';
 
+// Fuera del componente: no cambia entre renders, así no es dependencia del efecto del carrusel.
+const carouselImages = [
+  'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1920&q=80', // Gym/Crossfit (High energy)
+  'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=1920&q=80', // Coach/Personal trainer
+  'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1920&q=80'  // Athlete track / Running
+];
+
 const LandingPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [currentImage, setCurrentImage] = useState(0);
   const leagueActive = isLeagueActive();
-
-  const carouselImages = [
-    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1920&q=80', // Gym/Crossfit (High energy)
-    'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=1920&q=80', // Coach/Personal trainer
-    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1920&q=80'  // Athlete track / Running
-  ];
 
   useEffect(() => {
     // Con la campaña activa el fondo es el banner fijo del evento: no hace falta rotar.

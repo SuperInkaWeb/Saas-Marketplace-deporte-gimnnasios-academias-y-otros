@@ -129,7 +129,6 @@ const HealthView: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('ALL');
   const [coachComments, setCoachComments] = useState<CoachRecommendation[]>([]);
   const [isSimulating, setIsSimulating] = useState(false);
-  const [simulationInterval, setSimulationInterval] = useState<ReturnType<typeof setInterval> | null>(null);
   const [simulationSeconds, setSimulationSeconds] = useState(0);
   const [activeTab, setActiveTab] = useState<'hoy' | 'dashboard' | 'historial'>('hoy');
 
@@ -159,17 +158,8 @@ const HealthView: React.FC = () => {
 
   // Efecto para la simulación del Smartwatch con ritmos dinámicos
   useEffect(() => {
-    if (!isSimulating) {
-      if (simulationInterval) {
-        clearInterval(simulationInterval);
-        setSimulationInterval(null);
-      }
-      return;
-    }
-
-    if (simulationInterval) {
-      clearInterval(simulationInterval);
-    }
+    // El intervalo anterior lo detiene la limpieza (return) de este efecto.
+    if (!isSimulating) return;
 
     const interval = setInterval(() => {
       setSimulationSeconds(prevSec => prevSec + 1);
@@ -221,8 +211,6 @@ const HealthView: React.FC = () => {
       });
     }, 1000);
 
-    setSimulationInterval(interval);
-
     return () => {
       clearInterval(interval);
     };
@@ -256,15 +244,6 @@ const HealthView: React.FC = () => {
       clearInterval(interval);
     };
   }, [hydrationAlertFrequency]);
-
-  // Limpieza de intervalos
-  useEffect(() => {
-    return () => {
-      if (simulationInterval) {
-        clearInterval(simulationInterval);
-      }
-    };
-  }, [simulationInterval]);
 
   const addSimLogEntry = (newEntry: SimLog) => {
     setSimLog(prev => {
