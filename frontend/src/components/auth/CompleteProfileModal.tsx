@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../../context/auth-context';
 import { Loader2, ShieldCheck, User, Phone, FileText, Sparkles, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -52,12 +52,16 @@ export const CompleteProfileModal: React.FC<CompleteProfileModalProps> = ({ isOp
 
   const [loading, setLoading] = useState(false);
 
-  // CAMBIO: si el usuario carga después, rellena solo si es un nombre real
-  useEffect(() => {
-    if (user?.name && !looksLikeEmail(user.name)) {
-      setFormData((f) => (f.name ? f : { ...f, name: cleanName(user.name, NAME_MAX_LENGTH) }));
+  // Si el nombre del usuario llega o cambia después, rellena el campo solo si
+  // está vacío y es un nombre real. Se hace durante el render (patrón de React
+  // para ajustar estado cuando cambia una prop) en lugar de en un useEffect.
+  const [prevName, setPrevName] = useState(user?.name);
+  if (user?.name !== prevName) {
+    setPrevName(user?.name);
+    if (user?.name && !looksLikeEmail(user.name) && !formData.name) {
+      setFormData({ ...formData, name: cleanName(user.name, NAME_MAX_LENGTH) });
     }
-  }, [user?.name]);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
