@@ -1,5 +1,6 @@
-# CI: en cada PR y en cada push a main comprueba que el backend compile y pase
-# sus pruebas, y que el frontend compile. No usa secretos ni toca producción.
+# CI: en cada PR y en cada push a main comprueba que backend y frontend pasen
+# ESLint sin avisos, que el backend compile y pase sus pruebas, y que el
+# frontend compile. No usa secretos ni toca producción.
 name: CI
 
 on:
@@ -40,6 +41,9 @@ jobs:
         run: npx prisma validate
       - name: Generar cliente de Prisma
         run: npx prisma generate
+      # Después de generar Prisma: las reglas tipadas de ESLint necesitan el cliente.
+      - name: Lint (ESLint, 0 avisos)
+        run: npm run lint -- --max-warnings=0
       - name: Compilar
         run: npm run build
       - name: Pruebas
@@ -61,5 +65,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Instalar dependencias
         run: npm ci
+      - name: Lint (ESLint, 0 avisos)
+        run: npm run lint -- --max-warnings=0
       - name: Compilar
         run: npm run build
