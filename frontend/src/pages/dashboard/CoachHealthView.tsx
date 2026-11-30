@@ -41,11 +41,6 @@ const CoachHealthView: React.FC = () => {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [filterType, setFilterType] = useState<string>('ALL');
 
-  // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
-  // como dependencia, así se ejecuta en los mismos momentos que antes.
-  const loadAthletes = useEffectEvent(() => { fetchAthletes(); });
-  useEffect(() => { loadAthletes(); }, []);
-
   const fetchAthletes = async () => {
     try {
       setLoading(true);
@@ -79,6 +74,12 @@ const CoachHealthView: React.FC = () => {
       setLoadingDetails(false);
     }
   };
+
+  // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
+  // como dependencia, así se ejecuta en los mismos momentos que antes.
+  const loadAthletes = useEffectEvent(() => { fetchAthletes(); });
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
+  useEffect(() => { loadAthletes(); }, []);
 
   const handleSelectAthlete = (ath: Athlete) => {
     setSelectedAthlete(ath);

@@ -549,6 +549,7 @@ const PaymentGatewayModal: React.FC<PaymentGatewayModalProps> = ({ event, onClos
             <div className="bg-green-500/10 border border-green-500/20 p-4 rounded-xl w-full max-w-xs text-left space-y-1">
               <div className="flex justify-between text-xs text-slate-400">
                 <span>Transacción ID:</span>
+                {/* eslint-disable-next-line react-hooks/purity -- ID de transacción de demostración existente (ver hallazgo en el PR) */}
                 <span className="font-mono text-white">TXN-{Math.floor(100000 + Math.random() * 900000)}</span>
               </div>
               <div className="flex justify-between text-xs text-slate-400">
@@ -592,6 +593,7 @@ const fetchEvents = async () => {
 // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
 // como dependencia, así se ejecuta en los mismos momentos que antes.
 const loadEvents = useEffectEvent(() => { fetchEvents(); });
+// eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
 useEffect(() => { loadEvents(); }, [user?.id, showPast]);
 
   const handleRegister = (event: SportEvent) => {

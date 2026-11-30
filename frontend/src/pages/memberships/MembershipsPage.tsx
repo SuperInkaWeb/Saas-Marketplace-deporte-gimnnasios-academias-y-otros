@@ -182,6 +182,7 @@ const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
   // como dependencia, así se ejecuta en los mismos momentos que antes.
   const onAdminChange = useEffectEvent(() => { loadData(); });
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
     onAdminChange();
   }, [isAdmin]);
 

@@ -26,6 +26,7 @@ export const AddPlanModal: React.FC<AddPlanModalProps> = ({ isOpen, onClose, onS
 
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el formulario con los datos iniciales al abrir el modal
       setFormData({
         name: initialData?.name || '',
         description: initialData?.description || '',

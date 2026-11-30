@@ -23,10 +23,6 @@ const OwnerHealthView: React.FC = () => {
   const [stats, setStats] = useState<OwnerStats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchStats();
-  }, []);
-
   const fetchStats = async () => {
     try {
       setLoading(true);
@@ -39,6 +35,11 @@ const OwnerHealthView: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
+    fetchStats();
+  }, []);
 
   if (loading) {
     return (

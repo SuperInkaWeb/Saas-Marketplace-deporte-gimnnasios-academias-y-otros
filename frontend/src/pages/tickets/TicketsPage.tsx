@@ -53,6 +53,7 @@ const AdminTicketsPanel: React.FC = () => {
     finally { setLoading(false); }
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
   useEffect(() => { fetchTickets(); }, []);
 
   const handleStatusChange = async (id: string, status: string) => {
@@ -269,6 +270,7 @@ const UserTicketsPanel: React.FC = () => {
     finally { setLoading(false); }
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
   useEffect(() => { fetchMine(); }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -62,19 +62,6 @@ const AdminHealthView: React.FC = () => {
     defaultDuration: '60'
   });
 
-  useEffect(() => {
-    fetchMETs();
-  }, []);
-
-  // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
-  // como dependencia, así se ejecuta en los mismos momentos que antes.
-  const loadAthletesIfEmpty = useEffectEvent(() => {
-    if (athletes.length === 0) fetchAthletes();
-  });
-  useEffect(() => {
-    if (activeTab === 'athletes') loadAthletesIfEmpty();
-  }, [activeTab]);
-
   const fetchMETs = async () => {
     try {
       setLoading(true);
@@ -124,6 +111,21 @@ const AdminHealthView: React.FC = () => {
       setLoadingDetails(false);
     }
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
+    fetchMETs();
+  }, []);
+
+  // useEffectEvent: el efecto usa siempre la versión actual de la función sin tenerla
+  // como dependencia, así se ejecuta en los mismos momentos que antes.
+  const loadAthletesIfEmpty = useEffectEvent(() => {
+    if (athletes.length === 0) fetchAthletes();
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
+    if (activeTab === 'athletes') loadAthletesIfEmpty();
+  }, [activeTab]);
 
   const handleSelectAthlete = (ath: AuditedAthlete) => {
     setSelectedAthlete(ath);

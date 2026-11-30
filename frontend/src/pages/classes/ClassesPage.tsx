@@ -296,6 +296,7 @@ const ClassesPage: React.FC = () => {
   // como dependencia, así se ejecuta en los mismos momentos que antes.
   const loadClasses = useEffectEvent(() => { fetchClasses(); });
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
     loadClasses();
   }, []);
 

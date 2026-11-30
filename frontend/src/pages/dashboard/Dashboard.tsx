@@ -436,6 +436,7 @@ const Dashboard: React.FC = () => {
       api.get('/users/role-requests/mine').then(({ data }) => setActiveRoleRequest(data)).catch(() => {});
     }
     if (isOwner) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
       fetchPendingLinkRequests();
       api.get('/classes').then(({ data }) => {
         const filtered = data.filter((c: ClassItem) => c.gym?.ownerId === user?.id);

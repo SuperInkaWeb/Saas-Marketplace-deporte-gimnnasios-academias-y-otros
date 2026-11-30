@@ -45,6 +45,43 @@ const CRMView: React.FC = () => {
     sendToAll: false
   });
 
+  const loadCampaigns = async (id: string) => {
+    try {
+      const { data } = await api.get(`/marketing/gym/${id}/campaigns`);
+      setCampaigns(data);
+    } catch(err) {
+      console.error(err);
+    }
+  };
+
+  const loadAllCampaigns = async () => {
+    try {
+      const { data } = await api.get('/marketing/all-campaigns');
+      setCampaigns(data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const loadMembers = async (id: string) => {
+    try {
+      const { data } = await api.get(`/gyms/${id}/members`);
+      setMembers(data);
+    } catch(err) {
+      console.error(err);
+    }
+  };
+
+  const loadAllMembers = async () => {
+    try {
+      // Si es Admin en vista global, traemos todos los atletas
+      const { data } = await api.get('/users?role=USER');
+      setMembers(data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   useEffect(() => {
     if (!user?.id) return;
     const initData = async () => {
@@ -86,43 +123,6 @@ const CRMView: React.FC = () => {
     };
     initData();
   }, [user]);
-
-  const loadCampaigns = async (id: string) => {
-    try {
-      const { data } = await api.get(`/marketing/gym/${id}/campaigns`);
-      setCampaigns(data);
-    } catch(err) {
-      console.error(err);
-    }
-  };
-
-  const loadAllCampaigns = async () => {
-    try {
-      const { data } = await api.get('/marketing/all-campaigns');
-      setCampaigns(data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const loadMembers = async (id: string) => {
-    try {
-      const { data } = await api.get(`/gyms/${id}/members`);
-      setMembers(data);
-    } catch(err) {
-      console.error(err);
-    }
-  };
-
-  const loadAllMembers = async () => {
-    try {
-      // Si es Admin en vista global, traemos todos los atletas
-      const { data } = await api.get('/users?role=USER');
-      setMembers(data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const handleGymChange = async (id: string) => {
     setSelectedGymId(id);

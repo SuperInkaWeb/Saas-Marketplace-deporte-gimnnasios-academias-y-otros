@@ -30,6 +30,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
 
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el formulario con los datos iniciales al abrir el modal
       setFormData({
         gymId: initialData?.gymId || '',
         name: initialData?.name || '',

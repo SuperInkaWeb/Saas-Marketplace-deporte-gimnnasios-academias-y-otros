@@ -259,6 +259,75 @@ const HealthView: React.FC = () => {
     toast.success('🧹 Historial de simulaciones limpiado.');
   };
 
+  const getLocalDateString = () => {
+    return new Date().toLocaleDateString('en-CA'); // Returns YYYY-MM-DD in local time
+  };
+
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const s = (secs % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  const [newMetric, setNewMetric] = useState({ 
+    type: 'STEPS', 
+    value: '', 
+    unit: 'pasos', 
+    date: getLocalDateString() 
+  });
+
+  const [editGoal, setEditGoal] = useState<Goal>({
+    targetCalories: 600,
+    targetSteps: 10000,
+    targetWater: 8,
+    targetWeight: 70
+  });
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [metricsRes, goalRes] = await Promise.all([
+        api.get('/health/metrics'),
+        api.get('/health/goals'),
+      ]);
+      
+      setMetrics(metricsRes.data);
+      if (goalRes.data) {
+        setGoal(goalRes.data);
+        setEditGoal(goalRes.data);
+      }
+
+      // Intentar cargar recomendaciones del coach si existen
+      try {
+        const meRes = await api.get('/auth/me');
+        if (meRes.data) {
+          if (meRes.data.weight) {
+            setUserWeight(meRes.data.weight);
+          }
+          if (meRes.data.id) {
+            const recRes = await api.get(`/health/recommendations/${meRes.data.id}`);
+            setCoachComments(recRes.data);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching coach recommendations', err);
+      }
+
+    } catch (err) {
+      console.error(err);
+      const msg = (err as ApiError).response?.data?.message;
+      toast.error(msg || (err as ApiError).message || 'Error al cargar datos de salud');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Cargar datos al montar
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
+    fetchData();
+  }, []);
+
   const toggleSimulation = () => {
     if (isSimulating) {
       setIsSimulating(false);
@@ -270,6 +339,7 @@ const HealthView: React.FC = () => {
       const gainedCals = Math.max(0, endCals - simStartCals);
       if (simulationSeconds >= 3) {
         const newLog: SimLog = {
+          // eslint-disable-next-line react-hooks/purity -- Date.now() solo corre al hacer clic (toggleSimulation), no en el render
           id: 'log-' + Date.now(),
           pace: simulationPace === 'slow' ? 'Paseo 🚶' : simulationPace === 'medium' ? 'Trote 🏃' : 'Sprint ⚡',
           duration: simulationSeconds,
@@ -312,74 +382,6 @@ const HealthView: React.FC = () => {
       setIsSimulating(true);
       setSimulationSeconds(0);
       toast.info(`⚡ Smartwatch vinculado. Iniciando ritmo de simulación: ${simulationPace === 'slow' ? 'Paseo' : simulationPace === 'medium' ? 'Trote' : 'Sprint'}`);
-    }
-  };
-
-  const getLocalDateString = () => {
-    return new Date().toLocaleDateString('en-CA'); // Returns YYYY-MM-DD in local time
-  };
-
-  const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60).toString().padStart(2, '0');
-    const s = (secs % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
-  };
-
-  const [newMetric, setNewMetric] = useState({ 
-    type: 'STEPS', 
-    value: '', 
-    unit: 'pasos', 
-    date: getLocalDateString() 
-  });
-
-  const [editGoal, setEditGoal] = useState<Goal>({
-    targetCalories: 600,
-    targetSteps: 10000,
-    targetWater: 8,
-    targetWeight: 70
-  });
-
-  // Cargar datos al montar
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [metricsRes, goalRes] = await Promise.all([
-        api.get('/health/metrics'),
-        api.get('/health/goals'),
-      ]);
-      
-      setMetrics(metricsRes.data);
-      if (goalRes.data) {
-        setGoal(goalRes.data);
-        setEditGoal(goalRes.data);
-      }
-
-      // Intentar cargar recomendaciones del coach si existen
-      try {
-        const meRes = await api.get('/auth/me');
-        if (meRes.data) {
-          if (meRes.data.weight) {
-            setUserWeight(meRes.data.weight);
-          }
-          if (meRes.data.id) {
-            const recRes = await api.get(`/health/recommendations/${meRes.data.id}`);
-            setCoachComments(recRes.data);
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching coach recommendations', err);
-      }
-
-    } catch (err) {
-      console.error(err);
-      const msg = (err as ApiError).response?.data?.message;
-      toast.error(msg || (err as ApiError).message || 'Error al cargar datos de salud');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -510,7 +512,9 @@ const HealthView: React.FC = () => {
 
       result.push({
         name: dayName,
+        // eslint-disable-next-line react-hooks/purity -- relleno aleatorio existente cuando no hay datos (ver hallazgo en el PR)
         calories: calories > 0 ? Math.round(calories) : 100 + Math.round(Math.random() * 200), // Fallback para que siempre haya gráfica viva
+        // eslint-disable-next-line react-hooks/purity -- relleno aleatorio existente cuando no hay datos (ver hallazgo en el PR)
         steps: steps > 0 ? steps : 2000 + Math.round(Math.random() * 4000)
       });
     }

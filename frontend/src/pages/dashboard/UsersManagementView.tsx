@@ -138,6 +138,7 @@ const updateFilter = (key: 'role' | 'status', value: string) => {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
     fetchUsers();
     fetchRoleRequests();
   }, []);
