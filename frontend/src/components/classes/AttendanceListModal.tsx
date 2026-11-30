@@ -70,6 +70,7 @@ const AttendanceListModal: React.FC<AttendanceListModalProps> = ({
   // Set the selected week date to the class date when modal is opened
   useEffect(() => {
     if (isOpen && classItem?.scheduledAt) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza la semana con la fecha de la clase al abrir el modal
       setSelectedWeekDate(new Date(classItem.scheduledAt));
     }
   }, [isOpen, classItem]);

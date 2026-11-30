@@ -107,7 +107,7 @@ const GymShowroom: React.FC = () => {
       const { data } = await api.post('/payments/mercadopago/membership-checkout', {
         planId: plan.id,
       });
-      window.location.href = data.checkoutUrl;
+      window.location.assign(data.checkoutUrl);
     } catch (err) {
       toast.error((err as ApiError).response?.data?.message || 'No se pudo iniciar el pago.');
       setPayingPlanId(null);
@@ -129,7 +129,7 @@ const GymShowroom: React.FC = () => {
       const { data } = await api.post('/payments/mercadopago/order-checkout', {
         items: cart.map((i) => ({ productId: i.id, quantity: i.qty })),
       });
-      window.location.href = data.checkoutUrl;
+      window.location.assign(data.checkoutUrl);
     } catch (err) {
       toast.error((err as ApiError).response?.data?.message || 'No se pudo iniciar el pago.');
       setPayingCart(false);
@@ -208,6 +208,7 @@ const GymShowroom: React.FC = () => {
   // como dependencia, así se ejecuta en los mismos momentos que antes.
   const loadData = useEffectEvent(() => { fetchData(); });
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
     loadData();
   }, [id]);
 
@@ -230,7 +231,7 @@ const GymShowroom: React.FC = () => {
       }
 
       // Clase de pago: redirige a Mercado Pago
-      window.location.href = data.checkoutUrl;
+      window.location.assign(data.checkoutUrl);
     } catch (err) {
       toast.error((err as ApiError).response?.data?.message || 'Error al reservar la clase');
     } finally {

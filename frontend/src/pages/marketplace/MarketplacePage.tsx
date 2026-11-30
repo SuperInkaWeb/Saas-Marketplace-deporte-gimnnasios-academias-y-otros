@@ -123,6 +123,7 @@ export const MarketplacePage: React.FC = () => {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos desde la API al montar la pantalla
     fetchProducts();
   }, []);
 

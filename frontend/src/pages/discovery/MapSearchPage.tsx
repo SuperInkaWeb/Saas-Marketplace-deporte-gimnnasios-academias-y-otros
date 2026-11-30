@@ -487,7 +487,7 @@ const initiateBooking = async (cls: ClassItem) => {
     }
 
     // Clase de pago: redirige a Checkout Pro de Mercado Pago
-    window.location.href = data.checkoutUrl;
+    window.location.assign(data.checkoutUrl);
   } catch (err) {
     toast.error(`❌ ${(err as ApiError).response?.data?.message || 'No se pudo iniciar el pago'}`);
   } finally {
