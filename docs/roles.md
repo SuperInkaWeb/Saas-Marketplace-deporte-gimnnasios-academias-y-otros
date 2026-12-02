@@ -1,6 +1,12 @@
 # 🛡️ SISTEMA DE AUTENTICACIÓN, CONTROL DE ACCESO (RBAC) Y REDIRECCIÓN CON AUTH0
 ## Documento Técnico Oficial de Integración de Hercix
 
+> ⚠️ **Documento de diseño (mayo 2026), no describe el código actual.** Los ejemplos de código (Express,
+> `express-oauth2-jwt-bearer`, `@auth0/auth0-spa-js`, dominios y audiences) son de la propuesta original.
+> La implementación real es NestJS con Passport (`backend/src/auth/`) y `@auth0/auth0-react`
+> (`frontend/src/context/AuthProvider.tsx`). Para el estado actual ver
+> [TECHNICAL_MANUAL.md §6](./TECHNICAL_MANUAL.md#6-autenticación-y-autorización) y [GUIA_ROLES_AUTH0.md](../GUIA_ROLES_AUTH0.md).
+
 Este manual documenta la implementación profesional de **Auth0** como proveedor de identidad centralizado para la plataforma **Hercix**, integrando autenticación federada, control de acceso basado en roles (RBAC) y redirección automática sin alterar la interfaz visual de los dashboards ya construidos.
 
 ---

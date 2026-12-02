@@ -1,6 +1,12 @@
 # 🛡️ ARQUITECTURA SAAS ENTERPRISE: AUTENTICACIÓN CON AUTH0 + AUTORIZACIÓN EN BASE DE DATOS LOCAL
 ## Hercix Health — Especificación Técnica de Seguridad y Flujo de Invitaciones
 
+> ⚠️ **Documento de diseño (mayo 2026), no describe el código actual.** Los ejemplos de código (Express,
+> `express-oauth2-jwt-bearer`, `@auth0/auth0-spa-js`, dominios y audiences) son de la propuesta original.
+> La implementación real es NestJS con Passport (`backend/src/auth/`) y `@auth0/auth0-react`
+> (`frontend/src/context/AuthProvider.tsx`). Para el estado actual ver
+> [TECHNICAL_MANUAL.md §6](./TECHNICAL_MANUAL.md#6-autenticación-y-autorización) y [GUIA_ROLES_AUTH0.md](../GUIA_ROLES_AUTH0.md).
+
 Este documento define la arquitectura de seguridad definitiva de **Hercix Health**, la cual implementa el patrón **Federación de Identidad + Autorización Local**. En esta arquitectura, **Auth0 actúa únicamente como Proveedor de Identidad (IdP)** para validar *quién* es el usuario, mientras que **nuestra base de datos PostgreSQL y backend NestJS/Node.js deciden *qué* puede hacer el usuario (Roles y Permisos)**.
 
 ---

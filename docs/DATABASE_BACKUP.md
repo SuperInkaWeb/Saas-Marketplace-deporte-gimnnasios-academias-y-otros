@@ -1,6 +1,10 @@
 # 🗄️ Base de Datos — Backup y Restauración
 
 > Instrucciones para crear copias de seguridad de la base de datos PostgreSQL (Neon) y restaurarlas.
+> Última revisión: 02/12/2026.
+
+> ⚠️ **Nunca borres el proyecto de Neon.** Borrar el proyecto elimina todas sus ramas, incluida producción.
+> Para pruebas crea una **rama** y, al terminar, borra solo esa rama.
 
 ---
 
@@ -8,9 +12,9 @@
 
 | Campo | Valor |
 |---|---|
-| **Motor** | PostgreSQL 15 |
+| **Motor** | PostgreSQL |
 | **Proveedor** | Neon Cloud |
-| **Proyecto** | mute-cloud-66184395 |
+| **Proyecto** | Ver panel de Neon (no se publica el ID: el repositorio es público) |
 | **Base de datos** | neondb |
 | **Schema** | public |
 
@@ -27,35 +31,24 @@ pg_dump "postgresql://neondb_owner:PASSWORD@<HOST>.neon.tech/neondb?sslmode=requ
   --format=plain \
   --no-owner \
   --no-acl \
-  --file=backup_sportnexus_$(date +%Y%m%d_%H%M%S).sql
+  --file=backup_hercix_$(date +%Y%m%d_%H%M%S).sql
 
 # Solo el schema (estructura sin datos)
 pg_dump "postgresql://..." \
   --schema-only \
-  --file=schema_sportnexus.sql
+  --file=schema_hercix.sql
 
 # Solo los datos (sin estructura)
 pg_dump "postgresql://..." \
   --data-only \
-  --file=data_sportnexus.sql
+  --file=data_hercix.sql
 ```
 
 ### Opción B — desde Neon Console
 1. Ve a [console.neon.tech](https://console.neon.tech)
 2. Proyecto → tu base de datos
-3. **"Backups"** → el plan Free incluye backups automáticos de 7 días
-4. Para exportar manualmente: usa la **Neon CLI**
-
-```bash
-# Instalar Neon CLI
-npm install -g neonctl
-
-# Autenticarse
-neonctl auth
-
-# Exportar
-neonctl databases dump --project-id mute-cloud-66184395 --name neondb > backup.sql
-```
+3. Neon guarda historial para restaurar a un punto en el tiempo (ver sección 6)
+4. Para un archivo `.sql`, usa `pg_dump` (opción A) con la cadena de conexión **directa** (`DIRECT_URL`)
 
 ### Opción C — Script automatizado desde Windows
 
@@ -64,7 +57,7 @@ Guarda este script como `backup.ps1` en la raíz del proyecto:
 ```powershell
 # backup.ps1
 $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-$filename = "backup_sportnexus_$timestamp.sql"
+$filename = "backup_hercix_$timestamp.sql"
 $env:PGPASSWORD = "<PASSWORD_DEL_ROL_NEON>"
 
 pg_dump `
@@ -94,16 +87,16 @@ Ejecutar:
 ```bash
 # ADVERTENCIA: Esto sobreescribe los datos existentes
 psql "postgresql://neondb_owner:PASSWORD@<HOST>.neon.tech/neondb?sslmode=require" \
-  --file=backup_sportnexus_20260427.sql
+  --file=backup_hercix_20260427.sql
 ```
 
 ### Restaurar en una nueva BD (Neon o local)
 ```bash
 # 1. Crear la base de datos de destino (solo si es nueva)
-createdb -h localhost -U postgres sportnexus_restore
+createdb -h localhost -U postgres hercix_restore
 
 # 2. Restaurar el dump
-psql -h localhost -U postgres sportnexus_restore < backup_sportnexus_20260427.sql
+psql -h localhost -U postgres hercix_restore < backup_hercix_20260427.sql
 
 # 3. Actualizar DATABASE_URL en .env con la nueva BD
 # 4. Ejecutar: npx prisma generate
@@ -114,9 +107,7 @@ Si solo necesitas recrear las tablas (sin datos):
 ```bash
 # Desde el directorio backend/
 npx prisma db push
-
-# O con migraciones:
-npx prisma migrate deploy
+# El repositorio no usa prisma migrate; prisma/migrations/ es solo de referencia.
 ```
 
 ---
@@ -128,7 +119,7 @@ El schema completo en formato Prisma se encuentra en:
 backend/prisma/schema.prisma
 ```
 
-Para regenerar todas las tablas desde cero en cualquier BD PostgreSQL:
+Para regenerar todas las tablas desde cero en una BD PostgreSQL **vacía o de pruebas** (nunca contra producción a mano):
 ```bash
 cd backend
 # Configura DATABASE_URL en .env con la nueva BD
@@ -140,58 +131,42 @@ npx prisma generate       # Genera el cliente TypeScript
 
 ## 4. Tablas del Sistema
 
-El sistema tiene las siguientes tablas en producción:
+Nombres reales de las tablas (`@@map` en `backend/prisma/schema.prisma`):
 
 ```sql
--- Usuarios y autenticación
-users
-refresh_tokens
+-- Usuarios, autenticación y roles
+users, refresh_tokens, role_requests, invitations, audit_logs
 
--- Negocios
-gyms
-trainer_profiles
-gym_trainer_assignments
+-- Gimnasios y entrenadores
+gyms, trainer_profiles, gym_trainers, gym_trainer_requests
 
 -- Clases y reservas
-classes
-reservations
-wearable_metrics
+classes, reservations
 
 -- Membresías
-membership_plans
-user_memberships
+membership_plans, user_memberships
 
 -- Marketplace
-products
-orders
-order_items
+products, orders, order_items
 
 -- Servicios profesionales
-professional_services
-professional_bookings
+professional_services, professional_bookings, provider_schedules
 
--- Eventos
-events
-
--- Marketing
-marketing_campaigns
+-- Eventos y patrocinios
+events, sponsors, sponsorship_deals, vendor_applications
 
 -- Pagos y facturas
-payments
-invoices
+payments, invoices
 
--- Notificaciones
-notifications
+-- Marketing y CRM
+marketing_campaigns, crm_notes
 
--- Recomendaciones IA
-recommendation_results (si existe)
+-- Salud y wearables
+health_metrics, user_goals, coach_recommendations, activity_met_configs,
+wearable_connections, wearable_metrics
 
--- Nuevas tablas (Sprint Final):
-wearable_connections    -- Tokens OAuth2 de Fitbit
-crm_notes              -- Notas CRM por miembro
-vendor_applications    -- Solicitudes de proveedores
-sponsors               -- Patrocinadores
-sponsorship_deals      -- Contratos de patrocinio
+-- Notificaciones y soporte
+notifications, support_tickets
 ```
 
 ---
@@ -214,13 +189,7 @@ SELECT
 
 ## 6. Neon Backups Automáticos
 
-Neon incluye backups automáticos en todos los planes:
-
-| Plan | Retención de Backups |
-|---|---|
-| Free | 7 días (point-in-time recovery) |
-| Pro | 30 días |
-| Business | 60 días |
+Neon guarda un historial de cambios que permite restaurar a un punto en el tiempo. La ventana de restauración depende del plan contratado: revísala en el proyecto → **Settings**. No sustituye a un `pg_dump` periódico guardado fuera de Neon (si se borra el proyecto, se pierde también el historial).
 
 Para restaurar a un punto en el tiempo:
 1. Ve a Neon Console → **"Branches"**
@@ -236,6 +205,6 @@ Mantén los siguientes archivos actualizados:
 
 | Archivo | Contenido | Frecuencia |
 |---|---|---|
-| `schema_sportnexus.sql` | Solo estructura de tablas | En cada sprint |
-| `backup_sportnexus_YYYYMMDD.sql` | Datos completos | Semanal |
+| `schema_hercix.sql` | Solo estructura de tablas | En cada sprint |
+| `backup_hercix_YYYYMMDD.sql` | Datos completos | Semanal |
 | `backend/prisma/schema.prisma` | Schema Prisma | En cada cambio |

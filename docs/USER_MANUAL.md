@@ -1,6 +1,7 @@
 # 👤 Manual de Usuario — Hercix Platform
 
 > Guía completa de uso del sistema para cada rol de usuario.
+> Última revisión: 02/12/2026.
 
 ---
 
@@ -17,18 +18,27 @@
 
 ## 🔑 Cómo Registrarse e Iniciar Sesión
 
+El registro y el inicio de sesión se hacen en la página segura de **Auth0** (la plataforma te redirige allí y te devuelve al terminar).
+
 ### Registro
-1. Ve a la URL de la plataforma
-2. Click en **"Crear Cuenta"** o **"Registrarse"**
-3. Completa: nombre, email, contraseña
-4. Click en **"Registrarse"**
-5. Tu cuenta se crea con rol `USER` por defecto
+1. Ve a https://hercix.com
+2. Click en **"Registrarse"** → se abre la página de Auth0
+3. Crea tu cuenta con email y contraseña
+4. Al volver, completa tu perfil
+5. Tu cuenta se crea como **atleta** (`USER`)
 
 ### Inicio de Sesión
-1. Click en **"Iniciar Sesión"**
+1. Click en **"Iniciar Sesión"** → página de Auth0
 2. Ingresa tu email y contraseña
-3. Click en **"Entrar"**
-4. Serás redirigido a tu Dashboard
+3. Serás redirigido a tu panel según tu rol:
+   - Atleta → `/dashboard` · Entrenador → `/coach-dashboard` · Dueño → `/owner-dashboard` · Administrador → `/super-admin`
+
+### ¿Quieres ser Dueño de Gimnasio o Entrenador?
+Toda cuenta empieza como atleta. Para otro rol:
+1. Al completar tu perfil, o desde tu Dashboard, elige **"Solicitud de Rol"** y el rol que quieres (`GYM_OWNER` o `TRAINER`)
+2. Escribe el motivo y envía la solicitud
+3. Un administrador la revisa. Cuando la aprueba, al volver a entrar verás tu nuevo panel
+4. Si la rechazan, puedes enviar una nueva solicitud
 
 ---
 
@@ -123,6 +133,15 @@
 1. En **"Clases"** → click en **"+ Nueva Clase"**
 2. Solo puedes crear clases en el gimnasio donde estás asignado
 
+### 4. Postularme a un Gimnasio
+1. Busca el gimnasio y envía tu postulación
+2. El dueño la acepta o rechaza desde su panel
+3. Al aceptarla quedas vinculado y verás sus clases
+
+### 5. Seguimiento de Salud de mis Atletas
+1. En el menú → **"Salud"**
+2. Revisa las métricas y metas de tus atletas y déjales recomendaciones
+
 ---
 
 ## 🏅 Rol: USER (Atleta / Cliente)
@@ -146,27 +165,21 @@
 1. En el perfil del gimnasio → **"Membresías"**
 2. Selecciona el plan que deseas
 3. Click en **"Suscribirme"**
-4. Completa el pago con Pay-Me
-5. Tu membresía se activa inmediatamente
+4. Si el plan tiene precio, se abre **Mercado Pago** para pagar
+5. Al confirmarse el pago, tu membresía se activa y se genera la factura
+6. Los planes gratuitos se activan al momento
 
 ### 4. Comprar en la Tienda
 1. En el menú → **"Tienda"**
 2. Navega por productos disponibles
 3. Click en **"Agregar al carrito"**
-4. Procede al **"Pago"** con Pay-Me
-5. Recibirás confirmación de tu orden
+4. Procede al **"Pago"** con **Mercado Pago**
+5. Al volver verás si el pago quedó aprobado, rechazado o pendiente
 
-### 5. Conectar Fitbit (Wearables)
-1. En el sidebar → **"Salud"** o **"Wearables"**
-2. Click en **"Conectar con Fitbit"**
-3. Se abrirá la página oficial de Fitbit — autoriza a Hercix
-4. Serás redirigido de regreso automáticamente
-5. Tus datos se sincronizan:
-   - **Pasos** del día
-   - **Calorías** quemadas
-   - **Ritmo cardíaco** promedio
-   - **Minutos activos**
-6. Click en **"Sincronizar Ahora"** para actualizar en tiempo real
+### 5. Salud
+1. En el menú → **"Salud"**
+2. Registra tus métricas (peso, entrenamientos, etc.) y define tu meta
+3. Tu entrenador puede ver tu progreso y dejarte recomendaciones
 
 ### 6. Recomendaciones con IA
 1. En el Dashboard → **"Recomendaciones"** o ícono del robot
@@ -197,19 +210,27 @@ El administrador tiene acceso a todo el sistema y puede:
 3. **Gestionar eventos** globales de la plataforma
 4. **Ver analytics** de toda la plataforma
 5. **Moderar contenido** del Marketplace
+6. **Aprobar o rechazar solicitudes de rol** (Dueño / Entrenador) en **"Usuarios"**
+7. **Activar o suspender gimnasios**
+8. **Responder tickets de soporte**
+
+Un administrador no puede modificar ni eliminar a otro administrador, ni cambiar su propio rol.
 
 ---
 
 ## ❓ Preguntas Frecuentes
 
 **¿Cómo cambio mi contraseña?**
-Dashboard → tu avatar (esquina inferior izquierda) → Configuración → Cambiar contraseña
+En la pantalla de inicio de sesión de Auth0, usa **"¿Olvidaste tu contraseña?"** y sigue el enlace que llega a tu email.
 
 **¿Puedo cancelar mi membresía?**
 Actualmente las membresías se cancelan contactando al gimnasio directamente.
 
-**¿Mis datos de Fitbit son privados?**
-Sí. Tus tokens de Fitbit se almacenan de forma segura y solo tú puedes ver tus métricas. Es un estándar de seguridad de Hercix.
+**¿Mis datos de salud son privados?**
+Sí. Solo tú, tu entrenador y el gimnasio al que perteneces pueden verlos.
 
 **¿Qué hago si un pago falla?**
-Verifica que tu tarjeta esté habilitada para compras en línea y reintenta. Si el problema persiste, contacta al soporte.
+Verifica que tu tarjeta esté habilitada para compras en línea y reintenta en Mercado Pago. Si el pago quedó **pendiente**, se confirma solo cuando Mercado Pago lo apruebe. Si el problema persiste, abre un ticket en **"Soporte"**.
+
+**¿Puedo cancelar una cita con un profesional?**
+Sí, mientras esté pendiente: en **"Clases"**, dentro de tus citas con profesionales, cancélala.
