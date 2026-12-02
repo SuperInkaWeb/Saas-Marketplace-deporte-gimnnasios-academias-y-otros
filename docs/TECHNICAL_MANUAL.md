@@ -1,18 +1,19 @@
 # 🏗️ Manual Técnico — Hercix Platform
 
-> Documento de arquitectura, módulos, endpoints y flujos clave del sistema.
+> Arquitectura, módulos, autenticación, flujos clave y calidad del código.
+> Última revisión: 02/12/2026.
 
 ---
 
 ## 1. Visión General del Sistema
 
-**Hercix** es una plataforma SaaS multi-tenant + Marketplace para el sector deportivo. Permite a gimnasios, academias y centros fitness gestionar sus operaciones completas desde una sola aplicación.
+**Hercix** es una plataforma SaaS multi-tenant + Marketplace para el sector deportivo. Permite a gimnasios, academias y centros fitness gestionar sus operaciones desde una sola aplicación.
 
 ### Modelo Multi-tenant
-- **Un solo backend** sirve a múltiples gimnasios simultáneamente
-- Cada gimnasio tiene sus datos aislados por `gym_id`
-- Un usuario puede ser dueño de múltiples gimnasios
-- La plataforma tiene un administrador global (`ADMIN`)
+- **Un solo backend y una sola base de datos** sirven a todos los gimnasios.
+- Las entidades de un negocio (`Class`, `Product`, `MembershipPlan`, `Order`, `Invoice`, `MarketingCampaign`, `CrmNote`, etc.) cuelgan de `Gym` mediante `gym_id`.
+- El aislamiento lo hace el **backend**, no la base de datos (no hay Row Level Security): cada endpoint de un gimnasio comprueba que el usuario sea su dueño (`gym.ownerId`) o un entrenador vinculado (`GymTrainer`). El rol global por sí solo no da acceso.
+- Un `GYM_OWNER` puede tener varios gimnasios. `ADMIN` ve y gestiona toda la plataforma.
 
 ---
 
@@ -21,239 +22,219 @@
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                         CLIENTE (Browser)                           │
-│                    React 18 + Vite + TailwindCSS                    │
-│            https://<TU-FRONTEND>.vercel.app                         │
-└──────────────────────────┬──────────────────────────────────────────┘
-                           │ HTTPS / REST API (JSON)
-                           │ Authorization: Bearer <JWT>
-┌──────────────────────────▼──────────────────────────────────────────┐
+│          React 19 + Vite 8 + TailwindCSS 4 + Framer Motion          │
+│                  https://hercix.com  (Vercel)                       │
+└───────────────┬─────────────────────────────────┬───────────────────┘
+                │ Login (Universal Login)          │ HTTPS / REST (JSON)
+                ▼                                  │ Authorization: Bearer <token>
+        ┌──────────────┐                           │
+        │    Auth0     │  token RS256              │
+        └──────────────┘                           ▼
+┌─────────────────────────────────────────────────────────────────────┐
 │                      BACKEND (Render)                               │
-│                   NestJS 10 + TypeScript 5                          │
-│            https://<TU-BACKEND>.onrender.com/api                    │
+│              NestJS 11 + TypeScript 5 — prefijo /api                │
 │                                                                     │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐  │
-│  │   Auth   │ │  Gyms    │ │ Classes  │ │Marketplace│ │Wearables │  │
-│  │  Module  │ │  Module  │ │  Module  │ │  Module  │ │  Module  │  │
-│  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘  │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐  │
-│  │Analytics │ │Marketing │ │Recommend.│ │ Payments │ │ Sponsors │  │
-│  │  Module  │ │  Module  │ │  Module  │ │  Module  │ │  Module  │  │
-│  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘  │
+│  helmet · CORS (hercix.com) · ValidationPipe · Throttler (429)      │
 │                                                                     │
-│                    Prisma ORM (TypeScript)                          │
+│  auth · users · gyms · trainers · classes · memberships ·           │
+│  marketplace · professionals · events · payments · invoices ·       │
+│  analytics · marketing · health · wearables · recommendations ·     │
+│  notifications · tickets                                            │
+│                                                                     │
+│                    Prisma 6 (PrismaService global)                  │
 └──────────────────────────┬──────────────────────────────────────────┘
                            │ SSL / TLS
 ┌──────────────────────────▼──────────────────────────────────────────┐
-│                   BASE DE DATOS (Neon Cloud)                        │
-│                  PostgreSQL 15 + Connection Pooling                 │
-│              <HOST>.neon.tech                                       │
+│                   BASE DE DATOS (Neon PostgreSQL)                   │
+│         DATABASE_URL (pooler) · DIRECT_URL (conexión directa)       │
 └─────────────────────────────────────────────────────────────────────┘
 
 SERVICIOS EXTERNOS:
-  ├── Resend API          → Emails transaccionales y marketing
-  ├── Google Gemini API   → Recomendaciones IA personalizadas
-  ├── Fitbit OAuth2 API   → Sincronización de wearables
-  └── Pay-Me              → Procesamiento de pagos
+  ├── Auth0               → Identidad principal (login, roles en el token)
+  ├── Mercado Pago        → Checkout de membresías, compras, clases y servicios
+  ├── Resend API          → Emails transaccionales y campañas
+  ├── Google Gemini API   → Recomendaciones y chat deportivo
+  ├── Google OAuth2 (Fit) → Wearables (solo API, sin pantalla hoy)
+  └── OpenStreetMap       → Mapas, geocodificación (Nominatim) y rutas (OSRM) desde el frontend
 ```
 
 ---
 
 ## 3. Módulos del Backend
 
+Cada módulo vive en `backend/src/<módulo>/` con `*.module.ts`, `*.controller.ts`, `*.service.ts` y `dto/`.
+
 ```
 backend/src/
-├── auth/               JWT login, register, refresh tokens, guards
-├── gyms/               CRUD gimnasios, miembros, configuración
-├── trainers/           Perfiles de entrenadores, asignación a gimnasios
-├── classes/            Clases deportivas, horarios, capacidad, QR
-├── memberships/        Planes y suscripciones de membresía
-├── marketplace/        Productos, inventario, órdenes
-├── professionals/      Entrenadores freelance, nutricionistas, etc.
-├── events/             Torneos, eventos, masterclasses
-├── analytics/          KPIs: MRR, retención, asistencia
-├── marketing/          Campañas de email (Resend), CRM básico
-├── wearables/          OAuth2 Fitbit, sync métricas salud
-├── recommendations/    IA Gemini: recomendaciones personalizadas
-├── payments/           Integración Pay-Me, historial pagos
-├── invoices/           Facturación automatizada
-├── notifications/      Notificaciones en plataforma
-└── prisma/             Servicio de base de datos (Prisma Client)
+├── main.ts             Arranque: prefijo /api, límite 10 MB, ValidationPipe, aviso de config de pagos
+├── app.setup.ts        helmet, CORS y Swagger (compartido con los tests)
+├── common/             Acceso a gimnasios (CommonAccessModule) y throttling (security/throttle.ts)
+├── prisma/             PrismaService global
+├── auth/               Registro, login, refresh/logout, /auth/me, guards y estrategias (Auth0 + JWT)
+├── users/              Gestión de usuarios (ADMIN) y solicitudes de rol
+├── gyms/               CRUD de gimnasios, miembros, estado, búsqueda por cercanía
+├── trainers/           Perfiles de entrenador, vínculo y postulaciones a gimnasios
+├── classes/            Clases, reservas y asistencia
+├── memberships/        Planes y suscripciones
+├── marketplace/        Productos, stock y órdenes
+├── professionals/      Servicios profesionales y citas
+├── events/             Torneos, eventos y masterclasses
+├── payments/           Mercado Pago: checkouts, confirmación y webhook firmado
+├── invoices/           Facturas
+├── analytics/          KPIs de gimnasio y de plataforma
+├── marketing/          Campañas de email (Resend)
+├── health/             Métricas de salud, metas, valores MET, seguimiento del coach
+├── wearables/          OAuth2 de Google (Google Fit) y métricas sincronizadas
+├── recommendations/    IA con Gemini (recomendaciones y chat)
+├── notifications/      Notificaciones en la plataforma y servicio de email
+├── tickets/            Tickets de soporte
+└── health check        GET /api/health (app.controller.ts)
 ```
 
 ---
 
-## 4. Schema de Base de Datos (Modelos principales)
+## 4. Base de Datos
+
+`backend/prisma/schema.prisma` es la fuente de verdad. El esquema se aplica con **`prisma db push`** (también al arrancar en Render). La carpeta `prisma/migrations/` contiene SQL de referencia de cambios pasados, pero el despliegue no usa `prisma migrate`.
+
+### Modelos principales
 
 ```
-User ──────────────────── Gym (GYM_OWNER)
-  │                         │
-  ├── UserMembership ────── MembershipPlan
-  ├── Reservation ────────── Class ──── TrainerProfile
-  ├── Order ──────────────── Product
-  ├── WearableConnection    │
-  ├── WearableMetric        ├── MarketingCampaign
-  └── CrmNote              ├── VendorApplication
-                            ├── SponsorshipDeal ── Sponsor
-                            └── Invoice
-
-Event ──── SponsorshipDeal ── Sponsor
-Payment ── User
-RefreshToken ── User
-Notification ── User
+User ─┬─ Gym (ownerId, GYM_OWNER) ─┬─ GymTrainer ── TrainerProfile ── User (TRAINER)
+      │                            ├─ GymTrainerRequest (postulaciones)
+      │                            ├─ Class ── Reservation ── User
+      │                            ├─ MembershipPlan ── UserMembership ── User
+      │                            ├─ Product ── OrderItem ── Order ── User
+      │                            ├─ Invoice · MarketingCampaign · CrmNote
+      │                            ├─ VendorApplication · SponsorshipDeal ── Sponsor
+      │                            └─ Invitation
+      ├─ Payment (Mercado Pago: membresía, orden, clase o servicio)
+      ├─ ProfessionalService ── ProfessionalBooking · ProviderSchedule
+      ├─ RefreshToken · RoleRequest · AuditLog · Notification · SupportTicket
+      ├─ HealthMetric · UserGoal · CoachRecommendation   (ActivityMET: tabla de referencia)
+      └─ WearableConnection · WearableMetric
+Event
 ```
 
 ---
 
 ## 5. Endpoints de la API
 
-**Base URL Producción**: `https://<TU-BACKEND>.onrender.com/api`  
-**Base URL Local**: `http://localhost:3000/api`  
-**Swagger Docs**: `/api/docs`
+La lista completa, con el acceso exigido en cada ruta, está en **[api-endpoints.md](./api-endpoints.md)**.
 
-### 🔓 Auth (Público)
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| `POST` | `/auth/register` | Registro de nuevo usuario |
-| `POST` | `/auth/login` | Login → retorna `access_token` + `refresh_token` |
-| `POST` | `/auth/refresh` | Renovar access token con refresh token |
-| `GET` | `/auth/me` | 🔒 Perfil del usuario autenticado |
-
-### 🏟️ Gyms
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/gyms` | Público | Listar todos los gimnasios |
-| `GET` | `/gyms/nearby` | Público | Búsqueda por ubicación (Haversine) |
-| `GET` | `/gyms/:id` | Público | Detalle de gimnasio |
-| `POST` | `/gyms` | 🔒 GYM_OWNER | Crear gimnasio |
-| `PATCH` | `/gyms/:id` | 🔒 GYM_OWNER | Actualizar gimnasio |
-| `GET` | `/gyms/:id/members` | 🔒 GYM_OWNER | Ver miembros |
-
-### 🏃 Clases y Reservas
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/classes` | Público | Listar clases |
-| `POST` | `/classes/:gymId` | 🔒 GYM_OWNER/TRAINER | Crear clase |
-| `POST` | `/classes/:id/book` | 🔒 USER | Reservar clase |
-| `DELETE` | `/classes/:id/book` | 🔒 USER | Cancelar reserva |
-| `PATCH` | `/classes/reservations/:id/attend` | 🔒 GYM_OWNER | Marcar asistencia |
-
-### 💳 Membresías
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/memberships/plans` | Público | Planes disponibles |
-| `POST` | `/memberships/plans/:gymId` | 🔒 GYM_OWNER | Crear plan |
-| `POST` | `/memberships/subscribe` | 🔒 USER | Suscribirse a plan |
-| `GET` | `/memberships/me` | 🔒 USER | Mis membresías activas |
-
-### 🛍️ Marketplace
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/marketplace/products` | Público | Listar productos |
-| `POST` | `/marketplace/products/:gymId` | 🔒 GYM_OWNER | Crear producto |
-| `PATCH` | `/marketplace/products/:id` | 🔒 GYM_OWNER | Actualizar stock/precio |
-| `POST` | `/marketplace/orders` | 🔒 USER | Crear orden (resta stock) |
-| `GET` | `/marketplace/orders/me` | 🔒 USER | Mis órdenes |
-
-### ⌚ Wearables (Fitbit OAuth2)
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/wearables/fitbit/auth-url` | 🔒 USER | URL de autorización Fitbit |
-| `POST` | `/wearables/fitbit/callback` | 🔒 USER | Exchange code → tokens |
-| `POST` | `/wearables/fitbit/sync` | 🔒 USER | Sincronizar datos reales |
-| `GET` | `/wearables/fitbit/status` | 🔒 USER | Estado de conexión |
-| `DELETE` | `/wearables/fitbit/disconnect` | 🔒 USER | Revocar tokens |
-| `GET` | `/wearables/metrics` | 🔒 USER | Historial de métricas |
-
-### 📊 Analytics
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/analytics/gym/:gymId/dashboard` | 🔒 GYM_OWNER | KPIs: MRR, retención, asistencia |
-
-### 📣 Marketing
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `POST` | `/marketing/gym/:gymId/campaigns` | 🔒 GYM_OWNER | Crear y enviar campaña email |
-| `GET` | `/marketing/gym/:gymId/campaigns` | 🔒 GYM_OWNER | Historial de campañas |
-
-### 🤖 Recomendaciones IA
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/recommendations` | 🔒 USER | Recomendaciones personalizadas (Gemini) |
-| `POST` | `/recommendations/chat` | 🔒 USER | Chat con asistente deportivo IA |
-
-### 💰 Pagos
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `POST` | `/payments/create-intent` | 🔒 USER | Crear intención de pago (Pay-Me) |
-
-### 🔔 Notificaciones
-
-| Método | Endpoint | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/notifications` | 🔒 USER | Listar notificaciones |
-| `PATCH` | `/notifications/:id/read` | 🔒 USER | Marcar como leída |
+- **Base local**: `http://localhost:3000/api`
+- **Base producción**: `https://<TU-BACKEND>.onrender.com/api`
+- **Swagger**: `/api/docs`, solo cuando `NODE_ENV` no es `production` o con `SWAGGER_ENABLED=true`
 
 ---
 
-## 6. Flujos Clave
+## 6. Autenticación y Autorización
 
-### Flujo de Autenticación JWT
+### Dos tipos de token, ambos activos
+| Tipo | Quién lo emite | Estrategia | Uso |
+|---|---|---|---|
+| **Auth0** (RS256) | Auth0 | `auth/strategies/auth0-jwt.strategy.ts` | Camino principal del frontend |
+| **JWT propio** (HS256) | `/auth/login` del backend | `auth/strategies/jwt.strategy.ts` | Cuentas antiguas con email y contraseña |
+
+- `JwtAuthGuard` y `AnyAuthGuard` aceptan **los dos** tokens; rechazan cuentas desactivadas (`isActive = false`).
+- Los roles de Auth0 llegan en el claim `https://hercix.com/roles` (ver `GUIA_ROLES_AUTH0.md`). La primera vez, `findOrCreateAuth0User` crea el usuario local.
+- `OptionalJwtAuthGuard`: rutas públicas que devuelven más datos si hay sesión.
+
+### Roles
+`ADMIN`, `GYM_OWNER`, `TRAINER`, `USER`. Se exigen con `@Roles(...)` + `RolesGuard`, siempre **después** del guard de autenticación.
+
+- Toda cuenta nueva es `USER` (enviar `role` en `/auth/register` responde 400).
+- Para ser `GYM_OWNER` o `TRAINER` se pide con `POST /users/role-requests` y un `ADMIN` la aprueba. Un rol rechazado o revocado se puede volver a pedir.
+- Un `ADMIN` no puede modificar ni eliminar a otro `ADMIN`, ni cambiar su propio rol o desactivarse. Máximo 4 administradores.
+
+### Flujo con Auth0 (frontend)
+```
+1. El usuario inicia sesión en Auth0 (@auth0/auth0-react)
+2. Frontend: getAccessTokenSilently() → guarda el token → GET /auth/me
+3. Backend valida la firma RS256 con las claves públicas (JWKS) de Auth0
+4. /auth/me devuelve el usuario local con su rol → el frontend redirige:
+   ADMIN → /super-admin · GYM_OWNER → /owner-dashboard · TRAINER → /coach-dashboard · USER → /dashboard
+```
+Código: `frontend/src/context/AuthProvider.tsx` (proveedor) y `frontend/src/context/auth-context.ts` (contexto y hook `useAuth`). El cliente HTTP es `frontend/src/api/api-client.ts`.
+
+### Flujo con JWT propio
 ```
 1. POST /auth/login → { access_token, refresh_token }
-2. Frontend guarda tokens (localStorage o memory)
-3. Cada request: Authorization: Bearer <access_token>
-4. access_token expira en 24h
-5. POST /auth/refresh con refresh_token → nuevo access_token
-6. refresh_token expira en 7 días → requiere login nuevamente
-```
-
-### Flujo OAuth2 Fitbit
-```
-1. GET /wearables/fitbit/auth-url → { url: "https://fitbit.com/oauth2/..." }
-2. Redirigir usuario a la URL de Fitbit
-3. Usuario autoriza en Fitbit.com
-4. Fitbit redirige a /dashboard/wearables/fitbit-callback?code=XXX
-5. POST /wearables/fitbit/callback { code, redirect_uri }
-   → intercambia code por access_token + refresh_token
-   → guarda tokens en tabla wearable_connections
-6. POST /wearables/fitbit/sync → llama Fitbit API con token válido
-   → guarda steps, calories, heartRate en wearable_metrics
-7. Auto-refresh: si token expira, usa refresh_token automáticamente
-```
-
-### Flujo de Compra en Marketplace
-```
-1. GET /marketplace/products → lista productos disponibles
-2. POST /marketplace/orders { items: [{productId, quantity}] }
-   → Verifica stock en transacción atómica
-   → Resta stock de cada producto
-   → Crea registro en orders + order_items
-   → Retorna orden creada
+2. Cada petición: Authorization: Bearer <access_token>
+3. access_token dura JWT_EXPIRES_IN (si falta: 15m)
+4. POST /auth/refresh con el refresh_token → par nuevo; el refresh usado queda revocado (rotación)
+5. refresh_token dura JWT_REFRESH_EXPIRES_IN (si falta: 7d); se guarda hasheado en la tabla refresh_tokens
+6. POST /auth/logout revoca el refresh_token
 ```
 
 ---
 
-## 7. Seguridad
+## 7. Flujos Clave
 
-- **Passwords**: bcrypt con salt rounds 10
-- **JWT**: RS256 / HS256, expiración corta en access token
-- **Guards**: `JwtAuthGuard` en todos los endpoints protegidos
-- **CORS**: solo orígenes en `FRONTEND_URL`
-- **Validación**: class-validator en todos los DTOs
-- **SQL Injection**: imposible vía Prisma (prepared statements)
+### Pago con Mercado Pago
+```
+1. El frontend llama a /payments/mercadopago/{membership|order|class|service}-checkout
+   → el backend crea un Payment PENDING y una preferencia en Mercado Pago → devuelve la URL de pago
+2. El usuario paga en Mercado Pago y vuelve a /payment/success | /payment/failure | /payment/pending
+3. Dos caminos confirman el pago (el que llegue primero; el otro no repite efectos):
+   a. Frontend: POST /payments/mercadopago/confirm con el paymentId de la URL
+   b. Mercado Pago: POST /payments/mercadopago/webhook, validado con MP_WEBHOOK_SECRET
+4. Al aprobarse se activa la membresía (con su factura), la orden, la reserva o la cita
+```
+Las clases y planes **gratuitos** se reservan directo (`/classes/:id/book`, `/memberships/subscribe`); si tienen precio, esos endpoints responden 400 y hay que pasar por Mercado Pago.
+
+### Compra en el Marketplace
+```
+POST /marketplace/orders { items: [{ productId, quantity }] }
+→ verifica y descuenta stock en una transacción → crea Order + OrderItems
+```
+
+### Wearables (Google OAuth2)
+```
+1. GET /wearables/fitbit/auth-url → URL de accounts.google.com
+2. El usuario autoriza → vuelve con ?code=...
+3. POST /wearables/fitbit/callback → guarda tokens en wearable_connections
+4. POST /wearables/fitbit/sync → Google Fit (pasos, calorías, ritmo cardíaco, sueño) → wearable_metrics
+5. Si el token venció, se renueva con el refresh token
+```
+Las rutas conservan el nombre `fitbit` por historia. Hoy ninguna pantalla del frontend las usa.
 
 ---
 
-## 8. Variables de Entorno Requeridas
+## 8. Seguridad
 
-Ver `backend/.env.example` para la lista completa con descripciones.
+- **Contraseñas**: bcrypt.
+- **Tokens**: Auth0 RS256 validado con JWKS; JWT propio con access corto y refresh con rotación y revocación.
+- **CORS**: solo `https://hercix.com`, `https://www.hercix.com`, `FRONTEND_URL` y localhost (`backend/src/app.setup.ts`).
+- **Cabeceras**: `helmet` en la API; cabeceras de seguridad y CSP (en modo informe) en `frontend/vercel.json`.
+- **Límite de peticiones**: 300/min por IP en general; login 5/min (por IP + email), registro 5 cada 10 min, refresh 20/min, chat IA 10/min. Responde 429.
+- **Validación**: `ValidationPipe` global con `whitelist` y `forbidNonWhitelisted` → un campo no esperado responde 400.
+- **Webhook de pagos**: firma verificada con `MP_WEBHOOK_SECRET` (`MercadoPagoSignatureGuard`).
+- **Swagger** desactivado en producción salvo `SWAGGER_ENABLED=true`.
+- **Datos personales**: los listados públicos no muestran emails y los logs de login no guardan datos personales.
+- **SQL**: Prisma usa consultas parametrizadas.
+
+---
+
+## 9. Calidad del Código y CI
+
+`.github/workflows/ci.yml` corre en cada PR y en cada push a `main`. No usa secretos ni toca producción.
+
+| Job | Pasos |
+|---|---|
+| Backend | `npm ci` → `prisma validate` → `prisma generate` → ESLint **sin avisos** → `npm run build` → `jest --ci` |
+| Frontend | `npm ci` → ESLint **sin avisos** → `npm run build` |
+
+Para revisar localmente antes de abrir un PR:
+```bash
+cd backend  && npm run lint -- --max-warnings=0 && npm run build && npm test
+cd frontend && npm run lint -- --max-warnings=0 && npm run build
+```
+`npm run lint` solo revisa; `npm run lint:fix` (backend) corrige lo automático. En el backend, las reglas `no-unsafe-*` aplican al código de la app; evita `any` y usa los tipos compartidos (`AuthenticatedUser` en el backend, `ApiError` y los tipos de `frontend/src/types` en el frontend).
+
+---
+
+## 10. Variables de Entorno
+
+- Backend: `backend/.env.example` (lista completa comentada). Resumen en [DEPLOYMENT.md](./DEPLOYMENT.md).
+- Frontend: `frontend/.env.example` + `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE`.

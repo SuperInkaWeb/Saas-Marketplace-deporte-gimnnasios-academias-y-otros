@@ -1,7 +1,8 @@
 # 🏋️ Hercix — Plataforma SaaS & Marketplace Deportivo
 
-> **Plataforma multi-tenant production-ready** para gestión integral de gimnasios, academias deportivas y centros fitness. Incluye SaaS de gestión + Marketplace integrado + IA de recomendaciones + OAuth2 con Fitbit.
+> **Plataforma multi-tenant** para gestión integral de gimnasios, academias deportivas y centros fitness. Incluye SaaS de gestión + Marketplace integrado + pagos con Mercado Pago + IA de recomendaciones.
 
+[![CI](https://github.com/SuperInkaWeb/Saas-Marketplace-deporte-gimnnasios-academias-y-otros/actions/workflows/ci.yml/badge.svg)](https://github.com/SuperInkaWeb/Saas-Marketplace-deporte-gimnnasios-academias-y-otros/actions/workflows/ci.yml)
 [![Deploy Status](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render)](https://render.com)
 [![Frontend](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)](https://hercix.com)
 [![DB](https://img.shields.io/badge/Database-Neon_PostgreSQL-00E5A0?logo=postgresql)](https://neon.tech)
@@ -21,21 +22,19 @@
 ## 🗂️ Estructura del Repositorio
 
 ```
-sports-saas-platform/
-├── backend/          # NestJS API (Node.js + TypeScript)
-│   ├── src/          # Código fuente (módulos)
-│   ├── prisma/       # Schema y migraciones de BD
+hercix-platform/
+├── backend/          # API NestJS (TypeScript)
+│   ├── src/          # Un módulo por dominio (auth, gyms, classes, payments...)
+│   ├── prisma/       # schema.prisma (fuente de verdad) y seed-commercial.ts
+│   ├── test/         # Pruebas e2e
 │   └── .env.example  # Variables de entorno (plantilla)
 ├── frontend/         # React + Vite + TailwindCSS
-│   ├── src/          # Código fuente (páginas, componentes)
+│   ├── src/          # Páginas, componentes, contexto de auth, cliente de API
+│   ├── vercel.json   # Rewrites de SPA y cabeceras de seguridad
 │   └── .env.example  # Variables de entorno (plantilla)
 ├── docs/             # Documentación técnica y de usuario
-│   ├── DEPLOYMENT.md         # Guía de despliegue paso a paso
-│   ├── TECHNICAL_MANUAL.md   # Manual técnico (arquitectura + endpoints)
-│   ├── USER_MANUAL.md        # Manual de usuario por roles
-│   ├── SERVICES.md           # Servicios externos y configuración
-│   └── DATABASE_BACKUP.md    # Instrucciones de backup/restore BD
-└── README.md         # Este archivo
+├── .github/workflows/ci.yml  # CI: lint, compilación y pruebas en cada PR
+└── render.yaml       # Blueprint de Render
 ```
 
 ---
@@ -44,27 +43,26 @@ sports-saas-platform/
 
 | Capa | Tecnología |
 |---|---|
-| **Backend** | NestJS 10, Node.js 20, TypeScript 5 |
-| **Frontend** | React 18, Vite 5, TailwindCSS 3, Framer Motion |
-| **Base de Datos** | PostgreSQL 15 (Neon Cloud) |
+| **Backend** | NestJS 11, TypeScript 5 |
+| **Frontend** | React 19, Vite 8, TailwindCSS 4, Framer Motion, React Router 7 |
+| **Base de Datos** | PostgreSQL (Neon Cloud) |
 | **ORM** | Prisma 6 |
-| **Autenticación** | JWT (access + refresh tokens) |
+| **Autenticación** | Auth0 (principal) + JWT propio con refresh tokens (cuentas antiguas) |
+| **Pagos** | Mercado Pago |
 | **Email** | Resend API |
-| **Pagos** | Pay-Me (gateway latinoamericano) |
 | **IA** | Google Gemini API |
-| **Wearables** | Fitbit OAuth2 API |
-| **Deploy Backend** | Render (Free tier) |
-| **Deploy Frontend** | Vercel (Free tier) |
-| **Base de datos** | Neon PostgreSQL (Free tier) |
+| **Mapas** | Leaflet + OpenStreetMap |
+| **Deploy** | Render (backend), Vercel (frontend) |
+| **CI** | GitHub Actions (Node.js 22) |
 
 ---
 
 ## 🚀 Inicio Rápido — Desarrollo Local
 
 ### Pre-requisitos
-- Node.js 20+
+- Node.js 22 (el que usa la CI)
 - npm 10+
-- PostgreSQL 15+ (o usar Neon Cloud)
+- PostgreSQL 15+ (o una rama de Neon **que no sea producción**)
 
 ### 1. Clonar el repositorio
 ```bash
@@ -79,8 +77,8 @@ cp .env.example .env
 # Editar .env con tus credenciales (ver docs/SERVICES.md)
 
 npm install
-npx prisma db push        # Crear tablas en BD
 npx prisma generate       # Generar cliente Prisma
+npx prisma db push        # Crear tablas (solo contra tu BD local o de pruebas)
 npm run start:dev         # Servidor en http://localhost:3000/api
 ```
 
@@ -88,10 +86,17 @@ npm run start:dev         # Servidor en http://localhost:3000/api
 ```bash
 cd ../frontend
 cp .env.example .env
-# Editar .env con VITE_API_URL=http://localhost:3000/api
+# VITE_API_URL=http://localhost:3000/api y las variables VITE_AUTH0_* (ver docs/DEPLOYMENT.md)
 
 npm install
 npm run dev               # App en http://localhost:5173
+```
+
+### 4. Antes de abrir un PR
+La CI exige **0 avisos de ESLint**, que compile y que pasen las pruebas:
+```bash
+cd backend  && npm run lint -- --max-warnings=0 && npm run build && npm test
+cd frontend && npm run lint -- --max-warnings=0 && npm run build
 ```
 
 ---
@@ -100,21 +105,24 @@ npm run dev               # App en http://localhost:5173
 
 | Módulo | Descripción |
 |---|---|
-| **Auth** | Registro, login, JWT, refresh tokens |
-| **Gyms** | Gestión multi-tenant de gimnasios |
-| **Classes** | Programación de clases y reservas |
+| **Auth** | Auth0 + JWT propio, refresh tokens con rotación, `/auth/me` |
+| **Users** | Gestión de usuarios (ADMIN) y solicitudes de rol |
+| **Gyms** | Gestión multi-tenant de gimnasios y búsqueda por ubicación (Haversine) |
+| **Trainers** | Perfiles de entrenador y postulaciones a gimnasios |
+| **Classes** | Programación de clases, reservas y asistencia |
 | **Memberships** | Planes de membresía y suscripciones |
-| **Marketplace** | Tienda de productos deportivos |
-| **Professionals** | Entrenadores y servicios freelance |
+| **Marketplace** | Tienda de productos deportivos y órdenes |
+| **Professionals** | Servicios profesionales y citas |
 | **Events** | Torneos, masterclasses y eventos |
-| **Analytics** | Dashboard KPIs (MRR, retención, asistencia) |
-| **Marketing/CRM** | Campañas de email via Resend |
-| **Wearables** | Integración OAuth2 con Fitbit API |
-| **Recommendations** | IA (Gemini) para recomendaciones personalizadas |
-| **Payments** | Integración Pay-Me |
-| **Invoices** | Facturación automatizada |
-| **Notifications** | Sistema de notificaciones en plataforma |
-| **Discovery** | Búsqueda de gimnasios por ubicación (Haversine) |
+| **Payments** | Checkout y webhook de Mercado Pago |
+| **Invoices** | Facturación |
+| **Analytics** | KPIs de gimnasio y de plataforma (MRR, retención, asistencia) |
+| **Marketing/CRM** | Campañas de email vía Resend |
+| **Health** | Métricas de salud, metas y seguimiento del coach |
+| **Wearables** | OAuth2 con Google (Google Fit) — solo API |
+| **Recommendations** | IA (Gemini) para recomendaciones y chat |
+| **Notifications** | Notificaciones en la plataforma |
+| **Tickets** | Soporte |
 
 ---
 
@@ -127,25 +135,33 @@ npm run dev               # App en http://localhost:5173
 | `TRAINER` | Entrenador — crea y gestiona clases |
 | `USER` | Atleta/cliente final — reserva clases, compra productos |
 
+Toda cuenta nueva es `USER`. Los roles `GYM_OWNER` y `TRAINER` se piden desde el dashboard y los aprueba un `ADMIN`.
+
 ---
 
 ## 📚 Documentación
 
 - [📖 Guía de Despliegue](./docs/DEPLOYMENT.md)
 - [🏗️ Manual Técnico](./docs/TECHNICAL_MANUAL.md)
+- [🧭 Arquitectura (resumen)](./docs/architecture.md)
+- [📡 Referencia de Endpoints](./docs/api-endpoints.md)
 - [👤 Manual de Usuario](./docs/USER_MANUAL.md)
 - [🔌 Servicios Externos](./docs/SERVICES.md)
 - [🗄️ Base de Datos](./docs/DATABASE_BACKUP.md)
+- [🔐 Roles en Auth0](./GUIA_ROLES_AUTH0.md)
 
 ---
 
 ## 🔐 Seguridad
 
-- Passwords hasheados con **bcrypt** (salt rounds: 10)
-- JWT con expiración corta (24h access, 7d refresh)
+- Contraseñas hasheadas con **bcrypt**
+- Tokens de Auth0 (RS256) validados con las claves públicas de Auth0
+- JWT propio: access token corto (15 min por defecto) y refresh token de 7 días con rotación y revocación
+- CORS solo para `hercix.com` y localhost; cabeceras de seguridad con `helmet` y en Vercel
+- Límite de peticiones por IP y límites estrictos en login, registro y chat IA
+- Webhook de Mercado Pago con firma verificada
 - Variables sensibles **nunca** en el repositorio (`.env` en `.gitignore`)
-- CORS configurado solo para orígenes autorizados
-- Guards de roles en todos los endpoints protegidos
+- Guards de roles + comprobación de acceso al gimnasio en todos los endpoints protegidos
 
 ---
 

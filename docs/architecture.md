@@ -1,74 +1,61 @@
-# Sports SaaS Platform — Architecture
+# Hercix — Arquitectura (resumen)
 
-## System Overview
+> Resumen de una página. El detalle está en [TECHNICAL_MANUAL.md](./TECHNICAL_MANUAL.md).
+> Última revisión: 02/12/2026.
 
-Multi-tenant SaaS + Marketplace for the sports industry.
+## Visión general
 
-## Tech Stack
+SaaS multi-tenant + Marketplace para el sector deportivo (gimnasios, academias, centros fitness).
+Monorepo con dos aplicaciones que se despliegan por separado:
 
-| Layer | Technology |
-|---|---|
-| Backend API | NestJS (Node.js + TypeScript) |
-| Frontend | React + Vite + TailwindCSS |
-| Database | PostgreSQL 15+ |
-| ORM | Prisma |
-| Auth | JWT (access + refresh tokens) |
-| File Storage | (future) AWS S3 / Cloudinary |
-| Email | (future) SendGrid / Resend |
-
-## Architecture Diagram
-
-```
-┌──────────────────────┐        HTTPS / REST API        ┌──────────────────────────┐
-│    React Frontend    │ ◄─────────────────────────────► │   NestJS Backend (API)   │
-│  (Vite + React)      │         JSON responses          │  Port 3000               │
-└──────────────────────┘                                 └────────────┬─────────────┘
-                                                                      │
-                                                              Prisma ORM (TypeScript)
-                                                                      │
-                                                         ┌────────────▼─────────────┐
-                                                         │   PostgreSQL Database     │
-                                                         │   Port 5432              │
-                                                         └──────────────────────────┘
-```
-
-## Request Flow
-
-1. User opens React app in browser
-2. React calls `POST /auth/login` → receives JWT token
-3. JWT stored in memory (or httpOnly cookie)
-4. All subsequent requests carry `Authorization: Bearer <token>`
-5. NestJS Guard validates JWT → extracts user + role
-6. Route handler executes business logic via Service
-7. Service queries/mutates DB via Prisma
-8. Response returned to React
-
-## Module Breakdown
-
-```
-src/
-├── auth/          JWT strategy, login, register, guards
-├── users/         User CRUD, profile management
-├── gyms/          Gym registration, settings, dashboard
-├── trainers/      Trainer profiles, certifications
-├── classes/       Class scheduling, capacity management
-├── reservations/  Booking logic, cancellations
-├── memberships/   Plans, subscriptions, expiry logic
-├── payments/      Payment records, history
-├── marketplace/   Products, categories, inventory
-└── orders/        Cart, order creation, order history
-```
-
-## Multi-tenancy Model
-
-- **Shared schema, tenant-isolated data**: all gyms share one database
-- Every table that belongs to a gym includes `gym_id` (FK)
-- Backend always scopes queries to the authenticated gym owner's gym
-- Platform Admin can see all gyms
-
-## Environments
-
-| Env | Backend URL | Frontend URL |
+| Carpeta | Aplicación | Despliegue |
 |---|---|---|
-| Development | http://localhost:3000 | http://localhost:5173 |
-| Production | TBD (Render / Railway) | TBD (Vercel) |
+| `backend/` | API REST NestJS 11 + Prisma 6, prefijo `/api` | Render |
+| `frontend/` | SPA React 19 + Vite 8 + TailwindCSS 4 | Vercel (`hercix.com`) |
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Backend | NestJS 11, TypeScript 5, Node.js 22 (CI) |
+| Frontend | React 19, Vite 8, TailwindCSS 4, Framer Motion, React Router 7, Leaflet |
+| Base de datos | PostgreSQL en Neon |
+| ORM | Prisma 6 (`prisma db push`) |
+| Identidad | Auth0 (principal) + JWT propio (cuentas antiguas) |
+| Pagos | Mercado Pago |
+| Email | Resend |
+| IA | Google Gemini |
+
+## Diagrama
+
+```
+┌──────────────────────┐   HTTPS / REST (JSON)   ┌──────────────────────────┐
+│  React SPA (Vercel)  │ ◄─────────────────────► │  NestJS API (Render)     │
+│  hercix.com          │   Bearer <token>        │  /api                    │
+└──────────┬───────────┘                         └────────────┬─────────────┘
+           │ login                                            │ Prisma
+     ┌─────▼─────┐                                 ┌──────────▼───────────┐
+     │   Auth0   │                                 │  PostgreSQL (Neon)   │
+     └───────────┘                                 └──────────────────────┘
+```
+
+## Flujo de una petición
+
+1. El usuario inicia sesión con Auth0; el frontend obtiene el token y llama a `GET /auth/me`.
+2. Cada petición lleva `Authorization: Bearer <token>`.
+3. El guard (`JwtAuthGuard` / `AnyAuthGuard`) valida el token, sea de Auth0 o JWT propio, y carga el usuario.
+4. `RolesGuard` comprueba el rol; el servicio comprueba además el acceso al gimnasio (dueño o entrenador vinculado).
+5. El servicio lee/escribe con Prisma y la respuesta vuelve en JSON.
+
+## Multi-tenancy
+
+- Esquema compartido: todos los gimnasios en la misma base.
+- Los datos de un negocio llevan `gym_id`; el aislamiento lo aplica el backend comprobando `gym.ownerId` o `GymTrainer`.
+- `ADMIN` ve toda la plataforma.
+
+## Entornos
+
+| Entorno | Backend | Frontend |
+|---|---|---|
+| Desarrollo | `http://localhost:3000/api` | `http://localhost:5173` |
+| Producción | `https://<TU-BACKEND>.onrender.com/api` | `https://hercix.com` |
